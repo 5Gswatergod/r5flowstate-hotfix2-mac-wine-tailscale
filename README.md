@@ -333,12 +333,34 @@ if ($log) {
 
 Mac 可以常駐提供指定的遊戲模式和地圖。Hotfix2 ZIP 附的 `start_server.bat` 與 `start_server_120hz.bat` 都用 `survival_dev` 搭配 `mp_lobby` 啟動。`mp_lobby` 是引擎地圖名稱。
 
-在這版 Hotfix2，從遠端對戰離場會讓 Windows 客戶端斷開連線，回到客戶端選單。Windows 大廳的 **Play／Create** 選圖會在 Windows 本機開一場對戰。連上 Mac 的普通玩家要玩其他地圖，由管理員在 Mac 設好模式和地圖，再重新連線。 [R5Flowstate 官方架服說明](https://r5flowstate.org/host/)
+在這版 Hotfix2，按「返回大廳」會讓 Windows 客戶端離開遠端伺服器，回到自己的選單。Windows 大廳的 **Play／Create** 選圖會在 Windows 本機開一場對戰。Mac 專用服的地圖由伺服器管理員控制。同一個遊戲模式的即時換圖方式見第 10 節。 [R5Flowstate 官方架服說明](https://r5flowstate.org/host/)
 
-要使用 Hotfix2 附帶的大廳設定，先依第 7 節停服。開啟 `$R5F_ROOT/run-playable.sh`，把啟動命令的最後一行換成下面這組參數，再啟動所選的 tickrate。切換至其他地圖時，同樣在這一行指定相容的 playlist 和 map，重啟後讓玩家重新連線。
+要使用 Hotfix2 附帶的大廳設定，先依第 7 節停服。開啟 `$R5F_ROOT/run-playable.sh`，把啟動命令的最後一行換成下面這組參數，再啟動所選的 tickrate。也可以用這一行為下次啟動指定相容的 playlist 與地圖。
 
 ```sh
   +launchplaylist survival_dev +map mp_lobby
 ```
 
 這組大廳參數另以 20 Hz 實測。Windows 經 Tailscale 連線後收到 `mp_lobby` 的地圖資訊並載入大廳資源。Mac 的 10 秒取樣記錄 1 位玩家與 20.0 ticks/s。上述離場與選圖行為依 Hotfix2 附帶的 UI 腳本確認。前文三個檔位的角色移動驗證是在射擊場完成。
+
+## 10. 用伺服器控制台即時換圖
+
+Mac 專用服正在執行時，可以用 `changelevel` 切換到目前 playlist 支援的地圖。實測用 `fs_1v1`，起始地圖是射擊場。要重現這個組合，在第 4 節的 `run-playable.sh` 啟動命令最後一行設定以下參數，以 120 Hz 啟動，並稍後用 `$Rate = 120` 從 Windows 連入。
+
+```sh
+  +launchplaylist fs_1v1 +map mp_rr_canyonlands_staging_mu1
+```
+
+玩家進場後，在 **Mac 上的遊戲伺服器控制台**送出下面的命令。獨立啟動的 Hotfix2 會建立名為 `R5F Server` 的 Wine 控制台。若已接上 Hotfix2 的 hosted console 輸入，也能透過該控制台送出指令。
+
+```text
+changelevel mp_rr_freedm_skulltown
+```
+
+等 Windows 載入 Skull Town，再移動角色確認能繼續遊玩。可在換圖前後查看 `lsof`，比對 `r5apex_ds` 所在的 UDP 埠及 PID。以下沿用教學的預設埠。
+
+```sh
+/usr/sbin/lsof -nP -iUDP:37015
+```
+
+2026 年 11 月 30 日在 Apple Silicon Mac 的 Wine Devel 11.21 上實測。指令透過 Hotfix2 的 hosted console 輸入送到專用服。**Mac 的 `r5apex_ds` PID 與 UDP 埠前後相同**。Windows 同一個客戶端自動從射擊場載入 Skull Town，玩家實際在等待區移動，無需手動重連。換圖後 Mac 記錄 1 位玩家及 120.0 ticks/s。這次驗證涵蓋 120 Hz、`fs_1v1` 同一 playlist 下的單人換圖。

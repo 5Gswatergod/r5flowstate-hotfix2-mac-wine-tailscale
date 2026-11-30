@@ -333,12 +333,34 @@ Keep the Mac awake and logged in while playing. Use the `bootout` command in sec
 
 The Mac can keep serving the selected game mode and map. Both `start_server.bat` and `start_server_120hz.bat` shipped in the Hotfix2 ZIP start with `survival_dev` on `mp_lobby`. Here `mp_lobby` is the engine map name.
 
-With this Hotfix2 build, leaving a remote match disconnects the Windows client and takes it back to its client menu. The map picker under **Play** or **Create** in the Windows lobby starts a local match on Windows. For players connected to the Mac, the server operator chooses the mode and map on the Mac, and players reconnect. [Official R5Flowstate hosting guide](https://r5flowstate.org/host/)
+With this Hotfix2 build, **Return to Lobby** disconnects the Windows client from the remote server and takes it back to its own menu. The map picker under **Play** or **Create** in that lobby starts a local match on Windows. The server operator controls the map on the Mac. See section 10 for live map changes within the same game mode. [Official R5Flowstate hosting guide](https://r5flowstate.org/host/)
 
-To use the lobby settings shipped with Hotfix2, stop the Mac job as described in section 7. Open `$R5F_ROOT/run-playable.sh` and replace the last line of its launch command with the flags below. Start the server again at the desired tick rate. To switch to another map, set a compatible playlist and map on that line, restart, and have players reconnect.
+To use the lobby settings shipped with Hotfix2, stop the Mac job as described in section 7. Open `$R5F_ROOT/run-playable.sh` and replace the last line of its launch command with the flags below. Start the server again at the desired tick rate. You can also use that line to choose a compatible playlist and map for the next startup.
 
 ```sh
   +launchplaylist survival_dev +map mp_lobby
 ```
 
 A separate lobby test ran at 20 Hz. Windows connected over Tailscale, received `mp_lobby` as the server map, and loaded the lobby assets. The Mac recorded one player and 20.0 ticks/s in a 10-second sample. The description of leaving and selecting maps is based on the UI scripts shipped with Hotfix2. The movement tests at all three rates were run in the Firing Range.
+
+## 10. Change maps live from the server console
+
+While the Mac dedicated server is running, `changelevel` can switch to a map supported by the current playlist. The test used `fs_1v1`, starting in the Firing Range. To reproduce that setup, use these flags on the last line of the launch command in `run-playable.sh` from section 4. Start the server at 120 Hz and use `$Rate = 120` to connect from Windows.
+
+```sh
+  +launchplaylist fs_1v1 +map mp_rr_canyonlands_staging_mu1
+```
+
+Once the player has joined, run the command below in the **game server console on the Mac**. The standalone Hotfix2 server creates a Wine console named `R5F Server`. You can also send the command through Hotfix2's hosted console input if you already have it connected.
+
+```text
+changelevel mp_rr_freedm_skulltown
+```
+
+Wait for Windows to load Skull Town, then move the character to verify that gameplay continues. Use `lsof` before and after the change and compare the UDP port and PID for `r5apex_ds`. The command below uses this guide's default port.
+
+```sh
+/usr/sbin/lsof -nP -iUDP:37015
+```
+
+The live test ran on November 30, 2026, on Apple Silicon with Wine Devel 11.21. The command went to the dedicated server through Hotfix2's hosted console input. **The Mac's `r5apex_ds` PID and UDP port stayed the same.** The same Windows client automatically loaded Skull Town from the Firing Range, and the player moved in the waiting area without reconnecting manually. The Mac recorded one player and 120.0 ticks/s after the switch. This was a one-player test at 120 Hz within the `fs_1v1` playlist.
