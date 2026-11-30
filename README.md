@@ -1,5 +1,7 @@
 # 在 Apple Silicon Mac 用 Wine 架設 R5Flowstate Hotfix2，從 Windows 經 Tailscale 連線
 
+**繁體中文** · [English](README.en.md)
+
 這份教學用 Mac 跑 R5Flowstate 2.0 Hotfix2 專用伺服器，Windows 跑同版本的 S30 客戶端。Mac 用 Wine 和 Rosetta 執行 Windows x64 伺服器，無需 Windows 虛擬機。兩台電腦透過同一個 Tailscale 網路連線，遊戲埠是 **UDP 37015**。
 
 2026 年 11 月 29 日在 Mac M3 Max、macOS 26.6.2、Wine Devel 11.21 上實測。Windows 在 20、60、120 Hz 都成功進射擊場，並實際移動角色。
@@ -306,7 +308,7 @@ latest=$(/bin/ls -t "$logs" | /usr/bin/head -n 1)
 | UDP 37015 已被佔用 | 用 `lsof` 辨認程序。若是上一檔，用對應服務的 `bootout` 停止，等埠釋放再啟動。 |
 | Tailscale 有 `pong`，遊戲卻逾時 | 依序確認 Mac UDP 37015 正在監聽、Tailnet 政策允許遊戲流量、macOS 防火牆允許該 Wine 應用的傳入連線，以及兩端 build 一致。 [Apple 的 macOS 防火牆說明](https://support.apple.com/zh-tw/guide/mac-help/mh34041/mac) |
 | 伺服器顯示驗證失敗或日誌出現 loopback 位址 | 核對 `+hostip`、`+net_public_adr`、Windows `+connect` 三處使用同一個 Mac Tailscale IPv4。若位址已改變，用新位址重啟 Mac 服務並重連。 |
-| 地圖載入卡住或出現斷線 | 檢查下方兩端日誌，確認 Windows 讀到 `mp_rr_canyonlands_staging_mu1`、Mac `warning.log` 有玩家連線。第一次載入先保留一到兩分鐘。 |
+| 地圖載入卡住或出現斷線 | 檢查兩端日誌，確認 Windows 收到伺服器指定的地圖，且 Mac `warning.log` 有玩家連線。第一次載入先保留一到兩分鐘。 |
 
 可依檔位查看 Mac 啟動輸出，下面以 120 Hz 為例。
 
@@ -314,15 +316,29 @@ latest=$(/bin/ls -t "$logs" | /usr/bin/head -n 1)
 tail -n 60 "$R5F_ROOT/playable-120.stdout.log" "$R5F_ROOT/playable-120.stderr.log"
 ```
 
-Windows 的 client log 位於遊戲根目錄下的 `platform\logs\client_s30`。用下面的指令找最近一次有沒有收到 `CONNACCEPT` 和射擊場地圖名稱。
+Windows 的 client log 位於遊戲根目錄下的 `platform\logs\client_s30`。用下面的指令找最近一次有沒有收到 `CONNACCEPT`，並檢查射擊場或大廳的地圖名稱。
 
 ```powershell
 $log = Get-ChildItem -LiteralPath (Join-Path $GameRoot 'platform\logs\client_s30') -Filter '*.log' -File |
     Sort-Object CreationTime -Descending | Select-Object -First 1
 if ($log) {
-    Select-String -LiteralPath $log.FullName -Pattern 'CONNACCEPT|mp_rr_canyonlands_staging_mu1|timed out' |
+    Select-String -LiteralPath $log.FullName -Pattern 'CONNACCEPT|mp_rr_canyonlands_staging_mu1|mp_lobby|timed out' |
         Select-Object -Last 15
 }
 ```
 
 遊玩期間讓 Mac 保持登入和醒著。需要停服時執行第 7 節的 `bootout`。Mac 登出或重新開機後，登入桌面，再按第 5 節的方式啟動想要的檔位。
+
+## 9. 專用伺服器的大廳與換圖
+
+Mac 可以常駐提供指定的遊戲模式和地圖。Hotfix2 ZIP 附的 `start_server.bat` 與 `start_server_120hz.bat` 都用 `survival_dev` 搭配 `mp_lobby` 啟動。`mp_lobby` 是引擎地圖名稱。
+
+在這版 Hotfix2，從遠端對戰離場會讓 Windows 客戶端斷開連線，回到客戶端選單。Windows 大廳的 **Play／Create** 選圖會在 Windows 本機開一場對戰。連上 Mac 的普通玩家要玩其他地圖，由管理員在 Mac 設好模式和地圖，再重新連線。 [R5Flowstate 官方架服說明](https://r5flowstate.org/host/)
+
+要使用 Hotfix2 附帶的大廳設定，先依第 7 節停服。開啟 `$R5F_ROOT/run-playable.sh`，把啟動命令的最後一行換成下面這組參數，再啟動所選的 tickrate。切換至其他地圖時，同樣在這一行指定相容的 playlist 和 map，重啟後讓玩家重新連線。
+
+```sh
+  +launchplaylist survival_dev +map mp_lobby
+```
+
+這組大廳參數另以 20 Hz 實測。Windows 經 Tailscale 連線後收到 `mp_lobby` 的地圖資訊並載入大廳資源。Mac 的 10 秒取樣記錄 1 位玩家與 20.0 ticks/s。上述離場與選圖行為依 Hotfix2 附帶的 UI 腳本確認。前文三個檔位的角色移動驗證是在射擊場完成。
